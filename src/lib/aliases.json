@@ -1,0 +1,17 @@
+{
+  "json": "json-formatter",
+  "convert": "convert-json-yaml-csv",
+  "compare": "compare-text",
+  "diff": "compare-text",
+  "regex": "regex-tester",
+  "encode": "encode-decode",
+  "base64": "encode-decode",
+  "jwt": "jwt-decoder",
+  "hash": "hash-generator",
+  "uuid": "uuid-generator",
+  "timestamp": "unix-timestamp",
+  "cron": "cron-expression",
+  "colour": "colour-converter",
+  "color": "colour-converter",
+  "color-converter": "colour-converter"
+}

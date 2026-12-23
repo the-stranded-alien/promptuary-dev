@@ -1,0 +1,5 @@
+@import "./styles/promptuary.css";
+@import "tailwindcss";
+@import "./styles/tailwind-theme.css";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./styles/app.css";
