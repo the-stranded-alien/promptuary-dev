@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 — 2026-12-23
+
+- A share picture: links to Dev now show its logo and address.
+
 ## 0.2 — 2026-12-23
 
 34 new tools, in nine clearer groups.

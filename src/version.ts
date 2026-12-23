@@ -1,6 +1,11 @@
-export const APP_VERSION = '0.2'
+export const APP_VERSION = '0.2.1'
 
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
+  {
+    version: '0.2.1',
+    date: '2026-12-23',
+    notes: ['Links to Dev now show a proper picture when you share them.'],
+  },
   {
     version: '0.2',
     date: '2026-12-23',

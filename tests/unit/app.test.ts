@@ -12,7 +12,7 @@ const save = (k: string, v: unknown) => localStorage.setItem(`dev-${k}`, JSON.st
 describe('the app', () => {
   it('has one version everywhere, with at most four notes', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
-    expect(pkg.version).toMatch(new RegExp(`^${APP_VERSION.replace('.', '\\.')}\\.`))
+    expect([APP_VERSION, `${APP_VERSION}.0`]).toContain(pkg.version)
     expect(RELEASES[0].version).toBe(APP_VERSION)
     for (const r of RELEASES) expect(r.notes.length).toBeLessThanOrEqual(4)
     expect(readFileSync('CHANGELOG.md', 'utf8')).toContain(`## ${APP_VERSION} `)
