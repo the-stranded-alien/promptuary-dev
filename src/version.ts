@@ -1,6 +1,11 @@
-export const APP_VERSION = '0.2.1'
+export const APP_VERSION = '0.2.2'
 
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
+  {
+    version: '0.2.2',
+    date: '2026-12-23',
+    notes: ['Website to PDF: very large websites now work. More than 500 pages become several PDFs, numbered -1, -2 and so on. Download the program again to get this.'],
+  },
   {
     version: '0.2.1',
     date: '2026-12-23',

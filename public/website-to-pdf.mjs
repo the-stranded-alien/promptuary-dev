@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
  * Turns a whole documentation website into one PDF, with bookmarks and working links.
+ * A very large website becomes several: name-1.pdf, name-2.pdf and so on.
  *
  *   node website-to-pdf.mjs https://example.com/docs/
  *
@@ -10,7 +11,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, openSync, closeSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gunzipSync } from 'node:zlib'
@@ -24,12 +25,24 @@ const HELP = `Turns a documentation website into one PDF.
   --skip <words>     leave out addresses with these words, separated by commas: v1,changelog
   --all-versions     also take the older versions of the same documentation
   --max <number>     most pages to take (5000)
+  --per-file <n>     most website pages in one PDF (500). A larger website becomes
+                     name-1.pdf, name-2.pdf and so on
   --paper <size>     A4 or Letter (A4)
   --tabs <number>    pages to open at once, 1 to 8 (4)
   --small            a smaller file, without bookmarks and the marks that screen readers use
   --list             only show which pages would be taken
   --chrome <file>    where Chrome is, if it isn't found
 `
+/** Chrome can't print a very large document, so a large website becomes several files of `most` pages. Very heavy pages make a file full sooner. */
+export function shareOut(sizes, most = 500, heavy = 60_000_000) {
+  const parts = []
+  let from = 0, weight = 0
+  sizes.forEach((size, i) => { if (i > from && (i - from >= most || weight + size > heavy)) { parts.push([from, i]); from = i; weight = 0 } weight += size })
+  if (sizes.length) parts.push([from, sizes.length])
+  return parts
+}
+export const numbered = (file, n) => file.replace(/(\.pdf)?$/i, (end) => `-${n}${end || '.pdf'}`)
+
 // Someone may stop reading, as in `--list | head`. The work still ends properly
 process.stdout.on('error', () => {})
 const say = (s) => process.stdout.write(`${s}\n`)
@@ -128,8 +141,14 @@ async function openChrome(file, dir) {
   const send = (method, params = {}, sessionId) => new Promise((ok, no) => { const id = ++last; waiting.set(id, { ok, no }); socket.send(JSON.stringify({ id, method, params, sessionId })) })
   const close = async () => { const gone = new Promise((ok) => child.once('exit', ok)); send('Browser.close').catch(() => {}); await Promise.race([gone, new Promise((ok) => setTimeout(ok, 3000))]); child.kill('SIGKILL'); socket.close(); child.stderr.destroy(); child.unref() }
   const newTab = async () => {
-    const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }), tell = (m, p) => send(m, p, sessionId)
-    await Promise.all([tell('Page.enable'), tell('Network.enable')])
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true })
+    // A tab that runs out of memory never answers. Chrome says so in another way
+    let crashed
+    const crash = new Promise((_, no) => { crashed = no })
+    crash.catch(() => {})
+    listeners.add((m) => { if (m.sessionId === sessionId && m.method === 'Inspector.targetCrashed') crashed(new Error('the page was too much for Chrome')) })
+    const tell = (m, p) => Promise.race([send(m, p, sessionId), crash])
+    await Promise.all([tell('Page.enable'), tell('Network.enable'), tell('Inspector.enable')])
     // Nothing on paper needs these, and they're most of the waiting
     await tell('Network.setBlockedURLs', { urls: ['*.woff2', '*.woff', '*.mp4', '*.webm', '*google-analytics.com*', '*googletagmanager.com*', '*posthog*', '*plausible.io*', '*segment.com*', '*intercom*', '*hotjar*', '*sentry*', '*algolia*'] }).catch(() => {})
     return {
@@ -145,7 +164,7 @@ async function openChrome(file, dir) {
         const r = await tell('Page.navigate', { url })
         frame = r.frameId
         if (r.errorText) throw new Error(r.errorText)
-        await loaded
+        await Promise.race([loaded, crash])
         if (status >= 400) throw new Error(`the website answered ${status}`)
       },
       async run(fn, ...args) {
@@ -254,29 +273,34 @@ section.page { break-before: page; } .from { font-size: 8pt; margin: 0 0 1.6em; 
 .cover { height: 245mm; display: flex; flex-direction: column; justify-content: center; } .cover .name { font-size: 34pt; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; } .cover p { color: #5c5873; margin: 14px 0 0; }
 .contents { break-before: page; } .contents ol { list-style: none; padding: 0; columns: 2; column-gap: 10mm; font-size: 9.5pt; } .contents li { break-inside: avoid; margin: 0 0 4px; } .contents a { color: inherit; } .contents .part { font-weight: 700; margin-top: 10px; break-after: avoid; }
 `
-export function writeDocument(pages, { site, start, size }) {
-  const part = (p) => { const s = new URL(p.url).pathname.slice(new URL(start).pathname.replace(/[^/]*$/, '').length).split('/').filter(Boolean); return s.length > 1 ? s[0].replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '' }
+const count = (n) => n.toLocaleString('en-GB')
+export function writeDocument(pages, { site, start, size, part: number = 0, from = 0, all = pages.length }) {
+  // The heading in the contents: the first folder below the start, or the page's own folder when it's somewhere else
+  const base = new URL(start).pathname.replace(/[^/]*$/, ''), words = (s) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase())
+  const part = (p) => { const path = new URL(p.url).pathname, below = path.startsWith(base), s = (below ? path.slice(base.length) : path).split('/').filter(Boolean); if (s.length < 2) return ''; return words((below ? s[0] : s.slice(0, -1).filter((x) => !VERSION.test(x)).at(-1)) ?? '') }
   let before = ''
   const contents = pages.map((p, i) => { const now = part(p), head = now && now !== before ? `<li class="part">${esc(now)}</li>` : ''; before = now; return `${head}<li><a href="#p${i}">${esc(p.title)}</a></li>` }).join('\n')
   const body = pages.map((p, i) => `<section class="page" id="p${i}">${/<h1[\s>]/i.test(p.html) ? '' : `<h1>${esc(p.title)}</h1>`}<p class="from"><a href="${esc(p.url)}">${esc(p.url)}</a></p>${p.html}</section>`).join('\n')
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src http: https: data:; style-src 'unsafe-inline'"><meta name="referrer" content="no-referrer"><title>${esc(site)}</title><style>@page { size: ${size}; }${CSS}</style></head><body>
-<div class="cover"><div class="name">${esc(site)}</div><p>${pages.length} pages from ${esc(start)}<br>Saved on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src http: https: data:; style-src 'unsafe-inline'"><meta name="referrer" content="no-referrer"><title>${esc(site)}${number ? `, part ${number}` : ''}</title><style>@page { size: ${size}; }${CSS}</style></head><body>
+<div class="cover"><div class="name">${esc(site)}</div><p>${number ? `Part ${number}: pages ${count(from + 1)} to ${count(from + pages.length)} of the ${count(all)}` : `${count(pages.length)} pages`} from ${esc(start)}<br>Saved on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p></div>
 <div class="contents"><h1>Contents</h1><ol>${contents}</ol></div>
 ${body}</body></html>`
 }
 
 async function main() {
   let args
-  try { args = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, under: { type: 'string' }, skip: { type: 'string', default: '' }, max: { type: 'string', default: '5000' }, paper: { type: 'string', default: 'A4' }, tabs: { type: 'string', default: '4' }, list: { type: 'boolean' }, small: { type: 'boolean' }, 'all-versions': { type: 'boolean' }, chrome: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }) } catch (e) { stop(`${e.message}\n\n${HELP}`) }
+  try { args = parseArgs({ allowPositionals: true, options: { out: { type: 'string' }, under: { type: 'string' }, skip: { type: 'string', default: '' }, max: { type: 'string', default: '5000' }, paper: { type: 'string', default: 'A4' }, tabs: { type: 'string', default: '4' }, 'per-file': { type: 'string', default: '500' }, list: { type: 'boolean' }, small: { type: 'boolean' }, 'all-versions': { type: 'boolean' }, chrome: { type: 'string' }, help: { type: 'boolean', short: 'h' } } }) } catch (e) { stop(`${e.message}\n\n${HELP}`) }
   const o = args.values, began = Date.now()
   const timing = process.env.DEBUG ? (w) => say(`  ${((Date.now() - began) / 1000).toFixed(1)}s ${w}`) : () => {}
   if (o.help || !args.positionals.length) { say(HELP); return }
+  const extra = args.positionals.slice(1)
+  if (extra.length) stop(`“${extra[0]}” doesn’t belong here. ${new RegExp(`^  --${extra[0].replace(/\W/g, '')} `, 'm').test(HELP) ? `Did you mean --${extra[0]}, without a space?` : 'Give one address, and write options with two dashes, such as --list.'}`)
   if (!globalThis.WebSocket) stop(`This needs Node 22 or newer. You have ${process.version}.`)
   const given = args.positionals[0], full = /^https?:\/\//i.test(given) ? given : `https://${given}`
   if (!URL.canParse(full)) stop(`“${given}” isn’t a web address.`)
   const file = findChrome(o.chrome)
   if (!file) stop('Chrome wasn’t found. Install it, or say where it is with --chrome.')
-  const most = Math.max(1, Math.min(20000, Number(o.max) || 5000)), tabs = Math.max(1, Math.min(8, Number(o.tabs) || 4)), size = /^letter$/i.test(o.paper) ? 'Letter' : 'A4'
+  const most = Math.max(1, Math.min(20000, Number(o.max) || 5000)), perFile = Math.max(1, Number(o['per-file']) || 500), tabs = Math.max(1, Math.min(8, Number(o.tabs) || 4)), size = /^letter$/i.test(o.paper) ? 'Letter' : 'A4'
   const dir = mkdtempSync(join(tmpdir(), 'website-to-pdf-'))
   let chrome, failed = false
   process.once('SIGINT', () => { void (async () => { await chrome?.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); process.exit(130) })() })
@@ -344,23 +368,47 @@ async function main() {
     const same = new Map(), places = {}, pages = [], newest = o['all-versions'] || !follow ? null : new Set(oneVersion(list, start).list)
     for (const i of order) { const p = got[i]; if (!p || (newest && !newest.has(list[i]))) continue; const k = key(p.url); places[key(list[i])] = places[k] ?? pages.length; if (places[k] !== undefined && pages[places[k]]?.url === p.url) continue; if (same.has(p.html)) { places[key(list[i])] = places[k] = same.get(p.html); continue } same.set(p.html, pages.length); places[k] = pages.length; pages.push(p) }
     if (!pages.length) throw new Error('No page could be read.')
-    await Promise.all(more.map((t) => t.close()))
     const site = top.site || top.title, html = join(dir, 'all.html'), out = resolve(o.out ?? `${(new URL(start).hostname.replace(/^www\./, '') + under).replace(/[^\w.]+/g, '-').replace(/-+$/, '')}.pdf`)
-    writeFileSync(html, writeDocument(pages, { site, start, size }))
     timing('pages')
-    say(`Making one PDF from ${pages.length} pages…`)
-    await first.open(pathToFileURL(html).href, { limit: 180_000, whole: true })
-    timing('document open')
-    const { inside, pictures } = await first.run(join_, places)
-    timing('pictures')
     const foot = '<div style="width:100%;font:7.5pt sans-serif;color:#716d88;padding:0 17mm;display:flex;justify-content:space-between"><span class="title"></span><span class="pageNumber"></span></div>'
-    const { stream } = await first.tell('Page.printToPDF', { printBackground: true, preferCSSPageSize: true, generateDocumentOutline: true, generateTaggedPDF: !o.small, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: foot, transferMode: 'ReturnAsStream' })
-    timing('printed')
-    const fd = openSync(out, 'w')
-    let bytes = 0
-    try { for (;;) { const r = await first.tell('IO.read', { handle: stream, size: 4 << 20 }); const b = Buffer.from(r.data, r.base64Encoded ? 'base64' : 'utf8'); bytes += b.length; writeSync(fd, b); if (r.eof) break } } finally { closeSync(fd) }
-    if (wrong.length) { say(`${wrong.length} ${wrong.length === 1 ? 'page' : 'pages'} couldn’t be read:`); wrong.slice(0, 20).forEach((w) => say(`  ${w}`)) }
-    say(`Saved ${out} (${(bytes / 1e6).toFixed(1)} MB, ${pages.length} pages of the website, ${pictures} pictures, ${inside} links inside) in ${Math.round((Date.now() - began) / 1000)} seconds.`)
+    const fresh = async () => { await chrome.close(); chrome = await openChrome(file, join(dir, `print-${++opened}`)) }
+    const print = async (from, to, part) => {
+      const some = pages.slice(from, to), here = Object.fromEntries(Object.entries(places).filter(([, i]) => i >= from && i < to).map(([k, i]) => [k, i - from]))
+      writeFileSync(html, writeDocument(some, { site, start, size, part, from, all: pages.length }))
+      const tab = await chrome.newTab()
+      await tab.open(pathToFileURL(html).href, { limit: 180_000, whole: true })
+      const { inside, pictures } = await tab.run(join_, here)
+      timing('pictures')
+      const { stream } = await tab.tell('Page.printToPDF', { printBackground: true, preferCSSPageSize: true, generateDocumentOutline: true, generateTaggedPDF: !o.small, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: foot, transferMode: 'ReturnAsStream' })
+      timing('printed')
+      return { tab, stream, inside, pictures }
+    }
+    const todo = shareOut(pages.map((p) => p.html.length), perFile), names = []
+    if (todo.length > 1) say(`${count(pages.length)} pages are too many for one PDF, so there will be ${todo.length}.`)
+    let opened = 0, several = todo.length > 1
+    // Reading leaves Chrome full. Printing starts with an empty one, and so does each file after it
+    while (todo.length) {
+      const [from, to] = todo.shift(), part = several ? names.length + 1 : 0, name = several ? numbered(out, part) : out
+      say(several ? `Making ${basename(name)}: pages ${count(from + 1)} to ${count(to)} of ${count(pages.length)}…` : `Making one PDF from ${count(pages.length)} pages…`)
+      await fresh()
+      let made
+      try { made = await print(from, to, part) } catch (e) {
+        timing(e.message)
+        if (to - from < 2) { wrong.push(`${pages[from].url}: ${e.message.split('\n')[0]}`); continue }
+        const middle = Math.ceil((from + to) / 2)
+        say('  Too much for Chrome to print at once. Trying two smaller files.')
+        todo.unshift([from, middle], [middle, to]); several = true
+        continue
+      }
+      const fd = openSync(name, 'w')
+      let bytes = 0
+      try { for (;;) { const r = await made.tab.tell('IO.read', { handle: made.stream, size: 4 << 20 }); const b = Buffer.from(r.data, r.base64Encoded ? 'base64' : 'utf8'); bytes += b.length; writeSync(fd, b); if (r.eof) break } } finally { closeSync(fd) }
+      names.push(name)
+      say(`Saved ${name} (${(bytes / 1e6).toFixed(1)} MB, ${count(to - from)} pages of the website, ${count(made.pictures)} pictures, ${count(made.inside)} links inside)`)
+    }
+    if (wrong.length) { say(`${wrong.length} ${wrong.length === 1 ? 'page' : 'pages'} couldn’t be read or printed:`); wrong.slice(0, 20).forEach((w) => say(`  ${w}`)) }
+    if (!names.length) throw new Error('Chrome couldn’t print any of the pages.')
+    say(`Done in ${Math.round((Date.now() - began) / 1000)} seconds.${names.length > 1 ? ` ${names.length} files, in reading order. To have one, merge them in that order.` : ''}`)
   } catch (e) { failed = true; process.stderr.write(`\nThis didn’t work: ${e.message}\n`) } finally { await chrome?.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }) }
   // Chrome's helpers can hold on for a while. Nothing is left to wait for
   process.exit(failed ? 1 : 0)

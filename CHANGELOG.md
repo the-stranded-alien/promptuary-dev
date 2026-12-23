@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 — 2026-12-23
+
+- **Website to PDF:** a website of more than 500 pages becomes several PDFs, `name-1.pdf`, `name-2.pdf` and so on, because Chrome can't print a very large document (`--per-file` changes the number). If Chrome still fails on a file, the program tries two smaller ones, and files already saved are kept.
+- It stops with a hint when an option is mistyped, such as `-- list`, and no longer starts a full run.
+- Section names in the contents are no longer cut off when `--under` takes pages outside the address.
+
 ## 0.2.1 — 2026-12-23
 
 - A share picture: links to Dev now show its logo and address.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- a plain JavaScript file, for people to download
-import { coversLinks, oneVersion, readRobots, tidy } from '../../public/website-to-pdf.mjs'
+import { coversLinks, numbered, oneVersion, readRobots, shareOut, tidy, writeDocument } from '../../public/website-to-pdf.mjs'
 import { imageKind } from '@/lib/imageKind'
 import { attempt } from '@/lib/problem'
 import { webAddress, websiteCommand } from '@/lib/website'
@@ -21,6 +21,22 @@ describe('the website-to-PDF program', () => {
   it('follows links when the sitemap lists too little', () => {
     const links = ['/a', '/b', '/c', '/d'].map(at)
     expect(coversLinks([at('/')], links)).toBe(false); expect(coversLinks([], links)).toBe(false); expect(coversLinks([at('/'), ...links], links)).toBe(true); expect(coversLinks([at('/'), at('/a')], links)).toBe(false)
+  })
+  it('shares a large website out over several files, with every page once and in order', () => {
+    const pages = (n: number, size = 1) => Array.from({ length: n }, () => size)
+    expect(shareOut(pages(500))).toEqual([[0, 500]]); expect(shareOut(pages(501))).toEqual([[0, 500], [500, 501]]); expect(shareOut([])).toEqual([])
+    expect(shareOut(pages(2990)).at(-1)).toEqual([2500, 2990])
+    // Few but heavy pages, and one that is too heavy by itself
+    for (const [sizes, most, heavy] of [[pages(100, 10), 500, 200], [[1, 1, 900, 1, 1], 500, 100], [pages(7), 3, 100]] as const) {
+      const parts: [number, number][] = shareOut(sizes, most, heavy)
+      expect(parts.flatMap(([a, b]) => sizes.map((_, i) => i).slice(a, b))).toEqual(sizes.map((_, i) => i))
+      for (const [a, b] of parts) { expect(b - a).toBeLessThanOrEqual(most); if (b - a > 1) expect(sizes.slice(a, b).reduce((x, y) => x + y, 0)).toBeLessThanOrEqual(heavy) }
+    }
+    expect([numbered('/a/x.dev-docs.pdf', 1), numbered('/a/book', 2), numbered('/a/B.PDF', 3)]).toEqual(['/a/x.dev-docs-1.pdf', '/a/book-2.pdf', '/a/B-3.PDF'])
+  })
+  it('names the sections in the contents, also outside the address it started from', () => {
+    const doc: string = writeDocument(['/docs/ai/overview/', '/docs/ai/overview/setup/keys/', '/docs/validation/latest/concepts/models/', '/docs/validation/latest/concepts/fields/', '/docs/x/latest/'].map((p) => ({ url: at(p), title: 'T', html: '' })), { site: 'X', start: at('/docs/ai/overview/'), size: 'A4' })
+    expect([...doc.matchAll(/class="part">([^<]*)/g)].map((m) => m[1])).toEqual(['Setup', 'Concepts', 'X'])
   })
   it('sees one page behind different links', () => expect(tidy(at('/a#b'))).toBe(tidy(at('/a'))))
 })

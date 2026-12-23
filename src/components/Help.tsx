@@ -26,7 +26,7 @@ const TOPICS: { title: string; items: Topic[] }[] = [
     { q: 'I can’t use a graph', a: 'Choose Outline or Table above it. Both are ordinary text that screen readers can read.' },
   ] },
   { title: 'Good to know', items: [
-    { q: 'Saving a whole website as a PDF', a: 'Website to PDF gives you a small program to run on your own computer, because a web page isn’t allowed to read other websites. It needs Node and Chrome.' },
+    { q: 'Saving a whole website as a PDF', a: 'Website to PDF gives you a small program to run on your own computer, because a web page isn’t allowed to read other websites. It needs Node and Chrome. More than 500 pages become several PDFs, numbered -1, -2 and so on.' },
     { q: 'My cities', a: 'Time zones, World clock and Meeting planner share one list. Add a city in any of them. The list is saved and is part of your backup.' },
     { q: 'Are passwords and keys saved?', a: 'No. They exist only on the page, and are gone when you close or reload it. Only settings such as the length are kept.' },
     { q: 'JSON with comments', a: 'In JSON formatter, turn on Allow comments and trailing commas. The result is plain JSON, without them.' },
