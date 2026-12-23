@@ -30,6 +30,8 @@ const HELP = `Turns a documentation website into one PDF.
   --list             only show which pages would be taken
   --chrome <file>    where Chrome is, if it isn't found
 `
+// Someone may stop reading, as in `--list | head`. The work still ends properly
+process.stdout.on('error', () => {})
 const say = (s) => process.stdout.write(`${s}\n`)
 const stop = (s) => { process.stderr.write(`${s}\n`); process.exit(1) }
 
@@ -206,7 +208,7 @@ async function takePage() {
   // Titles of tabs, so that examples that were behind one another can be told apart
   for (const [e, label] of tabs) { const t = document.createElement('p'), b = document.createElement('b'); b.textContent = label; t.append(b); e.prepend(t) }
   for (const e of copy.querySelectorAll('h1,h2,h3,h4,h5,h6')) if (!e.textContent.trim()) e.remove()
-  const title = (root.querySelector('h1') ?? document.querySelector('h1'))?.innerText.replace(/[#¶]\s*$/, '').trim() || document.title.split(/ [|–—·-] /)[0].trim() || location.pathname
+  const title = (root.querySelector('h1') ?? document.querySelector('main h1, article h1'))?.innerText.replace(/[#¶]\s*$/, '').trim() || document.title.split(/ [|–—·-] /)[0].trim() || location.pathname
   return { url: location.href.split('#')[0], canonical: document.querySelector('link[rel="canonical"]')?.href ?? '', site: document.querySelector('meta[property="og:site_name"]')?.content || document.title.split(/ [|–—·-] /).at(-1).trim(), title, html: copy.innerHTML, words: copy.textContent.trim().length, nav, links: every }
 }
 /** In the finished document: links between its pages lead inside the PDF. */
@@ -289,7 +291,7 @@ async function main() {
     const skip = o.skip.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
     const robots = readRobots((await get(`${origin}/robots.txt`))?.text ?? '')
     const seen = new Set(), list = []
-    const wanted = (h) => { if (!URL.canParse(h)) return false; const u = new URL(h); return u.origin === origin && (u.pathname === under || u.pathname.startsWith(under.endsWith('/') ? under : `${under}/`) || key(h) === key(start)) && !FILES.test(u.pathname) && !/\/(_modules|_sources)\/|\/(genindex|py-modindex|search)(\.html)?\/?$/.test(u.pathname) && !skip.some((s) => u.href.toLowerCase().includes(s)) && robots.allowed(h) }
+    const wanted = (h) => { if (!URL.canParse(h)) return false; const u = new URL(h); return u.origin === origin && (u.pathname === under || u.pathname.startsWith(under.endsWith('/') ? under : `${under}/`) || key(h) === key(start)) && !FILES.test(u.pathname) && !/\/(_modules|_sources)\/|\/(genindex|py-modindex|search)(\.html)?\/?$|\/(print|toc)\.html$/.test(u.pathname) && !skip.some((s) => u.href.toLowerCase().includes(s)) && robots.allowed(h) }
     const add = (h) => { if (!wanted(h)) return; const k = key(h); if (seen.has(k)) return; seen.add(k); list.push(tidy(h)) }
     // The order of the website's own menu is the order to read in. The sitemap adds what the menu leaves out.
     add(start); top.nav.forEach(add)
@@ -339,8 +341,8 @@ async function main() {
     for (let i = 0; i < got.length; i++) { place(i); for (const h of got[i]?.nav ?? []) place(at.get(key(h))) }
     if (partial) { const folder = (i) => key(list[i]).split('/').slice(0, -1).join('/'), all = new Map(); for (const i of order) { const f = folder(i); all.set(f, [...(all.get(f) ?? []), i]) } order.splice(0, order.length, ...[...all.values()].flat()) }
     // Two addresses can lead to one page
-    const places = {}, pages = [], newest = o['all-versions'] || !follow ? null : new Set(oneVersion(list, start).list)
-    for (const i of order) { const p = got[i]; if (!p || (newest && !newest.has(list[i]))) continue; const k = key(p.url); places[key(list[i])] = places[k] ?? pages.length; if (places[k] !== undefined && pages[places[k]]?.url === p.url) continue; places[k] = pages.length; pages.push(p) }
+    const same = new Map(), places = {}, pages = [], newest = o['all-versions'] || !follow ? null : new Set(oneVersion(list, start).list)
+    for (const i of order) { const p = got[i]; if (!p || (newest && !newest.has(list[i]))) continue; const k = key(p.url); places[key(list[i])] = places[k] ?? pages.length; if (places[k] !== undefined && pages[places[k]]?.url === p.url) continue; if (same.has(p.html)) { places[key(list[i])] = places[k] = same.get(p.html); continue } same.set(p.html, pages.length); places[k] = pages.length; pages.push(p) }
     if (!pages.length) throw new Error('No page could be read.')
     await Promise.all(more.map((t) => t.close()))
     const site = top.site || top.title, html = join(dir, 'all.html'), out = resolve(o.out ?? `${(new URL(start).hostname.replace(/^www\./, '') + under).replace(/[^\w.]+/g, '-').replace(/-+$/, '')}.pdf`)
