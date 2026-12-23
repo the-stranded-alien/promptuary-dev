@@ -78,7 +78,10 @@ describe('knowing what was pasted', () => {
   it.each([
     ['eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln', 'jwt-decoder'], ['{"a":1}', 'json-formatter'], ['{"a":1,}', 'json-formatter'], ['1766448000', 'unix-timestamp'], ['2026-12-23', 'unix-timestamp'],
     ['017F22E2-79B0-7CC3-98C4-DC0C0C07398F', 'uuid-generator'], ['#21A98D', 'colour-converter'], ['teal', 'colour-converter'], ['0 9 * * 1-5', 'cron-expression'],
-    ['a: 1\nb:\n  - 2', 'convert-json-yaml-csv'], ['a,b\n1,2', 'convert-json-yaml-csv'], ['https%3A%2F%2Fx.y', 'encode-decode'], ['aGVsbG8gd29ybGQ=', 'encode-decode'], ['just some words', 'compare-text'],
+    ['a: 1\nb:\n  - 2', 'convert-json-yaml-csv'], ['a,b\n1,2', 'convert-json-yaml-csv'], ['https%3A%2F%2Fx.y', 'encode-decode'], ['aGVsbG8gd29ybGQ=', 'encode-decode'], ['just some words', 'text-tools'],
+    ['3pm IST to PST', 'time-zone-converter'], ['select a from b where c = 1', 'sql-formatter'], ['CREATE TABLE a (id int);', 'schema-diagram'], ['<a><b/></a>', 'xml-formatter'], ['<svg xmlns="http://www.w3.org/2000/svg"/>', 'svg-cleaner'], ['<!doctype html><p>x', 'code-formatter'],
+    ["curl -X POST https://x.dev -d '{}'", 'curl-to-code'], ['https://pydantic.dev/docs/', 'url-parser'], ['10.0.0.0/8', 'ip-subnet'], ['2001:db8::1', 'ip-subnet'], ['-rwxr-xr-x', 'chmod'], ['0xff', 'number-base'], ['| a | b |\n|---|---|\n| 1 | 2 |', 'markdown-table'],
+    ['flowchart LR\n a --> b', 'mermaid-diagram'], ['$2b$12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', 'password-hash'], ['-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----', 'certificate'], ['data:image/png;base64,iVBORw0KGgo=', 'image-base64'], ['{"a":1}\n{"a":2}', 'json-graph'],
   ])('%s', (text, tool) => expect(detect(text)[0].tool).toBe(tool))
   it('sets the tool up for it', () => {
     expect(formatOf(' [1]')).toBe('json'); expect(formatOf('a: 1\nb: 2')).toBe('yaml'); expect(formatOf('a,b\n1,2')).toBe('csv')

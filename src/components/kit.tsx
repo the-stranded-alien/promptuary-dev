@@ -1,12 +1,12 @@
 /** What every tool page is made of: a header, options, text to type in, and a result. */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import * as I from '@/icons'
 import { useApp } from '@/context/App'
-import { fill } from '@/lib/drafts'
+import { fill, setDraft, useDraft } from '@/lib/drafts'
 import { detect, encodingOf, formatOf } from '@/lib/detect'
-import { downloadBlob, readText } from '@/lib/files'
+import { downloadBlob, formatSize, readText } from '@/lib/files'
 import { useMyTools } from '@/lib/myTools'
-import { plural, type Problem } from '@/lib/problem'
+import { attempt, plural, type Problem } from '@/lib/problem'
 import { navigate } from '@/lib/router'
 import { write } from '@/lib/store'
 import { toolById, TOOLS } from '@/lib/tools'
@@ -25,6 +25,10 @@ export function openWith(id: string, text: string) {
     write('encode-way', as ? 'decode' : 'encode')
     if (as) write('encode-as', as)
   }
+  if (id === 'markdown-table' && detect(text)[0]?.what === 'a Markdown table') setDraft(`${id}:to`, 'csv')
+  if (id === 'json-graph') { setDraft(`${id}:format`, 'auto'); setDraft(`${id}:view`, 'graph') }
+  if (id === 'qr-code') setDraft(`${id}:kind`, 'text')
+  if (id === 'number-base') setDraft(`${id}:base`, '10')
   navigate(`/${id}`)
 }
 
@@ -64,8 +68,12 @@ export const Tick = ({ label, checked, onChange }: { label: string; checked: boo
 )
 
 /** Text people type, paste, open or drop. */
-export function TextPane({ label, value, onChange, placeholder, problem, example, mono = true, short, files = true }: {
+export function TextPane({ label, value, onChange, placeholder, problem, example, mono = true, short, files = true, most, limit }: {
   label: string; value: string; onChange: (v: string) => void; placeholder?: string; problem?: Problem | null; example?: string; mono?: boolean; short?: boolean; files?: boolean
+  /** longer texts aren't shown, which keeps the page quick */
+  most?: number
+  /** largest file, in MB */
+  limit?: number
 }) {
   const { toast } = useApp()
   const id = useId(), area = useRef<HTMLTextAreaElement>(null), picker = useRef<HTMLInputElement>(null)
@@ -74,7 +82,7 @@ export function TextPane({ label, value, onChange, placeholder, problem, example
     if (!file) return
     const before = value
     try {
-      onChange(await readText(file))
+      onChange(await readText(file, limit))
       if (before.trim()) toast(`Opened ${file.name}.`, { action: { label: 'Undo', run: () => onChange(before) } })
     } catch (e) { toast((e as Error).message, { tone: 'danger' }) }
   }
@@ -100,7 +108,8 @@ export function TextPane({ label, value, onChange, placeholder, problem, example
           <IconButton label="Clear" icon={I.X} size={14} disabled={!value} onClick={() => { const before = value; onChange(''); area.current?.focus(); if (before.length > 20) toast('Cleared.', { action: { label: 'Undo', run: () => onChange(before) } }) }} />
         </div>
       </div>
-      <textarea id={id} ref={area} className={mono ? 'mono' : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" aria-invalid={!!problem || undefined} aria-describedby={problem ? `${id}-problem` : undefined} />
+      {most && value.length > most ? <p className="pane-empty">{formatSize(value.length)} of text. It’s too long to show here, and everything else works.<input id={id} className="sr-only" readOnly value={value.slice(0, 200)} /></p> :
+      <textarea id={id} ref={area} className={mono ? 'mono' : undefined} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} spellCheck={false} autoCapitalize="off" autoCorrect="off" autoComplete="off" aria-invalid={!!problem || undefined} aria-describedby={problem ? `${id}-problem` : undefined} />}
       {problem && (
         <div className="pane-problem" id={`${id}-problem`} role="status">
           <I.Warning size={16} />
@@ -214,3 +223,31 @@ export function ValueRow({ name, value, hint }: { name: string; value: string; h
     </div>
   )
 }
+
+export interface Made { text: string; notes?: string[]; info?: string }
+/** The commonest kind of tool: text in, another text out. Keep `work` the same between renders (useCallback). */
+export function TextTool({ id, input, output, placeholder, example, file, json, options, work, empty = 'The result appears here as you type.', children }: {
+  id: string; input: string; output: string; placeholder: string; example?: string; file: string; json?: boolean; options?: ReactNode; work: (text: string) => Made; empty?: string; children?: ReactNode
+}) {
+  const [text, setText] = useDraft(id, '')
+  const later = useDeferredValue(text)
+  const result = useMemo(() => (later.trim() ? attempt(() => work(later)) : null), [later, work])
+  const problem = result && !result.ok ? result.problem : null, done = result?.ok ? result.value : null
+  return (
+    <ToolPage id={id}>
+      {options && <Options>{options}</Options>}
+      <Panes>
+        <TextPane label={input} value={text} onChange={setText} placeholder={placeholder} example={example} problem={problem} />
+        <ResultPane label={output} text={done?.text ?? ''} from={id} file={file} json={json} notes={done?.notes} empty={problem ? 'Fix the mistake on the left, and the result appears here.' : empty}>
+          {done?.info && <p className="pane-info">{done.info}</p>}
+        </ResultPane>
+      </Panes>
+      {children}
+    </ToolPage>
+  )
+}
+/** A saved choice that must be one of these: anything else falls back to the first. */
+export const oneOf = <T extends string>(options: readonly (readonly [T, string])[], value: string, start = options[0][0]): T => (options.some(([v]) => v === value) ? (value as T) : start)
+export const NumberField = ({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) => (
+  <label className="choice"><span>{label}</span><input className="input number" type="number" min={min} max={max} value={value} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (Number.isFinite(n)) onChange(Math.min(max, Math.max(min, n))) }} /></label>
+)

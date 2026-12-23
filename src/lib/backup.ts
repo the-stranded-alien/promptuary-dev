@@ -13,6 +13,13 @@ export const SAVED: Record<string, Kind> = {
   'encode-as': 'string', 'encode-way': 'string', 'encode-plus': 'boolean',
   'uuid-version': 'string', 'uuid-count': 'number', 'uuid-upper': 'boolean', 'uuid-plain': 'boolean',
   'time-zone': 'string', 'cron-utc': 'boolean',
+  'nav-open': 'list', 'graph-look': 'string', 'graph-down': 'boolean', 'graph-text': 'boolean', 'schema-down': 'boolean', 'compare-json-text': 'boolean',
+  'types-lang': 'string', 'types-style': 'string', 'xml-as': 'string', 'xml-comments': 'boolean', 'sql-dialect': 'string', 'sql-words': 'string', 'sql-indent': 'string',
+  'code-language': 'string', 'code-indent': 'string', 'code-semi': 'boolean', 'code-single': 'boolean', 'curl-to': 'string', 'site-paper': 'string', 'site-small': 'boolean',
+  'time-places': 'list', 'time-twelve': 'boolean', 'clock-seconds': 'boolean', 'work-from': 'number', 'work-to': 'number', 'date-weekend': 'string',
+  'pw-kind': 'string', 'pw-length': 'number', 'pw-upper': 'boolean', 'pw-digits': 'boolean', 'pw-signs': 'boolean', 'pw-clear': 'boolean', 'pw-words': 'number', 'pw-join': 'string', 'pw-caps': 'boolean', 'pw-number': 'boolean', 'pw-bytes': 'number', 'pw-form': 'string', 'pw-pin': 'number',
+  'pwhash-kind': 'string', 'pwhash-memory': 'string', 'pwhash-cost': 'string', 'key-kind': 'string', 'key-format': 'string',
+  'sample-kind': 'string', 'sample-count': 'number', 'sample-columns': 'list', 'sample-classic': 'boolean',
 }
 const KEPT_ON_RESET = ['theme', 'contrast']
 

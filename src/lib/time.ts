@@ -35,8 +35,13 @@ export function readTime(text: string, unit: Unit = 'auto'): Moment {
 export const localZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 export const zones = (): string[] => ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')]
 
-function fields(ms: number, zone: string) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, calendar: 'gregory', era: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(ms).map((x) => [x.type, x.value]))
+// Making a formatter is slow, and clocks ask every second
+const readers = new Map<string, Intl.DateTimeFormat>()
+/** What a clock on the wall says in a zone. */
+export function fields(ms: number, zone: string) {
+  let reader = readers.get(zone)
+  if (!reader) readers.set(zone, reader = new Intl.DateTimeFormat('en-GB', { timeZone: zone, calendar: 'gregory', era: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }))
+  const p = Object.fromEntries(reader.formatToParts(ms).map((x) => [x.type, x.value]))
   return { y: p.era === 'BC' ? 1 - Number(p.year) : Number(p.year), mo: Number(p.month), d: Number(p.day), h: Number(p.hour), mi: Number(p.minute), s: Number(p.second) }
 }
 

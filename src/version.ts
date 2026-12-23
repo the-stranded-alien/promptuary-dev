@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.1'
+export const APP_VERSION = '0.2'
 
 export const RELEASES: { version: string; date: string; notes: string[] }[] = [
+  {
+    version: '0.2',
+    date: '2026-12-23',
+    notes: [
+      'JSON graph: see JSON, YAML, XML or CSV as a graph you can open, search and edit, even when it’s very large. Also compare two versions, draw SQL tables, and draw Mermaid diagrams.',
+      'Time zones, a world clock, a meeting planner and a date calculator, with your own list of cities.',
+      'Over twenty more tools, from SQL, XML and code formatting to QR codes, passwords, keys, certificates and favicons. All in clearer groups, with a filter.',
+      'Website to PDF: save a whole documentation website as one PDF, with bookmarks and working links.',
+    ],
+  },
   {
     version: '0.1',
     date: '2026-12-23',

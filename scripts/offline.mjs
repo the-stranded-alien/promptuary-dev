@@ -14,9 +14,10 @@ if (entry.length < 2 || !css) throw new Error('dist/index.html has no script or 
 const fonts = assets.filter((f) => /\/(inter|jetbrains-mono)-latin-wght[-\w]*\.woff2$/.test(f))
 if (fonts.length !== 2) throw new Error('The two interface fonts were not found')
 const files = ['/', '/theme.js', '/favicon.svg', '/icon-192.png', '/manifest.webmanifest', ...entry, ...fonts]
-const tools = assets.filter((f) => !files.includes(f) && !later(f))
+const tools = [...assets.filter((f) => !files.includes(f) && !later(f)), '/website-to-pdf.mjs']
 const hash = createHash('sha256').update(html)
 for (const f of assets) hash.update(f)
+hash.update(readFileSync('dist/website-to-pdf.mjs'))
 hash.update(readFileSync('src/sw.js'))
 const id = hash.digest('hex').slice(0, 12)
 const worker = readFileSync('src/sw.js', 'utf8').replace('__BUILD_ID__', id).replace("['__FILES__']", JSON.stringify(files)).replace("['__TOOLS__']", JSON.stringify(tools))

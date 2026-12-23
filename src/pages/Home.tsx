@@ -1,19 +1,17 @@
-import { useDeferredValue, useMemo } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import * as I from '@/icons'
 import { openWith } from '@/components/kit'
 import { Button } from '@/components/ui'
 import { detect } from '@/lib/detect'
 import { useDraft } from '@/lib/drafts'
-import { Link } from '@/lib/router'
-import { GROUPS, toolById, TOOLS } from '@/lib/tools'
-
-const NOTES: Record<string, string> = {
-  Data: 'Read it, fix it, change its format.', Text: 'Compare, search and encode.', 'Security and IDs': 'Tokens, checksums and unique names.', 'Time and colour': 'Read values made for computers.',
-}
+import { Link, navigate } from '@/lib/router'
+import { findTools, GROUP_NOTES, GROUPS, toolById, TOOLS } from '@/lib/tools'
 
 export default function Home() {
   const [text, setText] = useDraft('home', '')
   const later = useDeferredValue(text)
+  const [q, setQ] = useState('')
+  const shown = findTools(q.toLowerCase().split(/\s+/).filter(Boolean))
   const guesses = useMemo(() => detect(later), [later])
   return (
     <div className="home">
@@ -25,7 +23,7 @@ export default function Home() {
         </div>
         <div className="paste">
           <label htmlFor="paste">Not sure which tool? Paste what you have</label>
-          <textarea id="paste" className="mono" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="JSON, a token, a timestamp, a colour, a cron line…" />
+          <textarea id="paste" className="mono" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="JSON, a token, SQL, a colour, “3pm IST to PST”…" />
           <div className="paste-foot" role="status">
             {guesses.length === 0 ? <p>Dev will suggest a tool for it.</p> : (
               <>
@@ -38,11 +36,14 @@ export default function Home() {
           </div>
         </div>
       </section>
-      {GROUPS.map((g) => (
+      <div className="home-find"><div className="graph-find" role="search"><I.Search size={14} /><input type="search" aria-label="Find a tool by name" placeholder={`Find one of ${TOOLS.length} tools`} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim() && shown[0]) navigate(`/${shown[0].id}`) }} /></div>
+        {!q && <nav aria-label="Groups" className="home-groups">{GROUPS.map((g) => <a key={g} href={`#g-${g.replace(/\W+/g, '-')}`}>{g}</a>)}</nav>}</div>
+      {!shown.length && <p className="pane-empty">No tool matches “{q}”.</p>}
+      {GROUPS.filter((g) => shown.some((t) => t.group === g)).map((g) => (
         <section key={g} className="tool-group" aria-labelledby={`g-${g.replace(/\W+/g, '-')}`}>
-          <div className="tool-group-head"><h2 id={`g-${g.replace(/\W+/g, '-')}`}>{g}</h2><p className="muted">{NOTES[g]}</p></div>
+          <div className="tool-group-head"><h2 id={`g-${g.replace(/\W+/g, '-')}`}>{g}</h2><p className="muted">{GROUP_NOTES[g]}</p></div>
           <ul className="tool-grid">
-            {TOOLS.filter((t) => t.group === g).map((t) => (
+            {shown.filter((t) => t.group === g).map((t) => (
               <li key={t.id}>
                 <Link href={`/${t.id}`} className="tool-card">
                   <span className="tool-card-icon"><t.icon size={20} /></span>

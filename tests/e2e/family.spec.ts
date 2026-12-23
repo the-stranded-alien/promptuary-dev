@@ -40,6 +40,7 @@ test('what’s pasted stays while moving between tools, and is never saved', asy
   await page.locator('#jwt-key').fill('hunter2-key')
   await page.locator('.sidebar').getByRole('link', { name: 'JSON formatter' }).click()
   await page.getByRole('textbox', { name: 'Your JSON', exact: true }).fill('{"pw":"hunter2-json"}')
+  await page.getByLabel('Filter tools').fill('jwt')
   await page.locator('.sidebar').getByRole('link', { name: 'JWT decoder' }).click()
   await expect(page.getByRole('textbox', { name: 'Your token', exact: true })).toHaveValue(SECRET)
   const kept = await page.evaluate(async () => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie, location.href, history.state, (await indexedDB.databases()).map((d) => d.name)]))

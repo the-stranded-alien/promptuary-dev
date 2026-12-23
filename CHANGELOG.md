@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2 — 2026-12-23
+
+34 new tools, in nine clearer groups.
+
+- **Diagrams:** JSON graph (also YAML, XML, CSV and JSON Lines; files up to 200 MB; search, edit, fold, PNG and SVG), compare two versions as a graph, schema diagrams from SQL, JSON Schema and OpenAPI, and Mermaid.
+- **JSON and data:** JSONPath, JSON Schema, JSON to TypeScript, Go, Rust and Python, XML formatter.
+- **Code and text:** SQL and code formatters, text tools, Markdown tables.
+- **Web:** link parts, cURL to code, HTTP status codes, IP subnets, and Website to PDF: a small program that saves a whole documentation website as one PDF.
+- **Time:** time zones ("3pm IST to PST" works), world clock, meeting planner, date calculator. They share one list of cities.
+- **Security:** passwords and secrets, Argon2id and bcrypt hashes, SSH and RSA keys, certificates.
+- **Generators and numbers:** QR codes, sample data, number bases, data sizes, file permissions.
+- **Colour and images:** CSS gradients and shadows, SVG cleaner, image to Base64, favicon maker.
+- The home page recognises much more, and has a filter. Groups in the sidebar fold.
+
 ## 0.1 — 2026-12-23
 
 The first version: everyday developer tools that run entirely in the browser.

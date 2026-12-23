@@ -33,7 +33,7 @@ describe('guessing what was pasted', () => {
   it.each([
     ['{"a":1}', 'json-formatter'], ['{"a":1,}', 'json-formatter'], ['a: 1\nb: 2', 'convert-json-yaml-csv'], ['a,b\n1,2', 'convert-json-yaml-csv'],
     ['1766448000', 'unix-timestamp'], ['2026-12-23 09:30', 'unix-timestamp'], ['0 9 * * 1-5', 'cron-expression'], ['#0B7560', 'colour-converter'], ['teal', 'colour-converter'],
-    ['919108f7-52d1-4320-9bac-f847db4148a8', 'uuid-generator'], ['a%20b%26c', 'encode-decode'], ['Q2Fmw6kgb2xk', 'encode-decode'], ['Hello there', 'compare-text'],
+    ['919108f7-52d1-4320-9bac-f847db4148a8', 'uuid-generator'], ['a%20b%26c', 'encode-decode'], ['Q2Fmw6kgb2xk', 'encode-decode'], ['Hello there', 'text-tools'],
   ])('%s', (text, tool) => { expect(detect(text)[0].tool).toBe(tool) })
   it('knows formats and encodings', () => {
     expect([formatOf('[1]'), formatOf('a: 1\nb: 2'), formatOf('a,b\n1,2')]).toEqual(['json', 'yaml', 'csv'])

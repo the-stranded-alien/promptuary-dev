@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as I from '@/icons'
 import { useApp } from '@/context/App'
 import { Link, navigate, usePath } from '@/lib/router'
-import { GROUPS, TOOLS, type Tool } from '@/lib/tools'
+import { findTools, GROUPS, TOOLS, type Tool } from '@/lib/tools'
 import { APP_VERSION } from '@/version'
 import { useMyTools } from '@/lib/myTools'
+import { useSaved } from '@/lib/store'
 import { MOD } from '@/lib/platform'
 import { Dialog, IconButton, Kbd } from './ui'
 
@@ -56,6 +57,10 @@ export function Sidebar({ route, open, onClose }: { route: string; open: boolean
   const ref = useRef<HTMLElement>(null)
   const { favourites } = useMyTools()
   const { hash } = usePath()
+  const [q, setQ] = useState('')
+  const terms = q.toLowerCase().split(/\s+/).filter(Boolean), shown = findTools(terms), here = TOOLS.find((t) => t.id === route)?.group
+  const [expanded, setExpanded] = useSaved<string[]>('nav-open', GROUPS.slice(0, 2))
+  useEffect(() => { ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' }) }, [route])
   useEffect(() => {
     if (!open) return
     const before = document.activeElement as HTMLElement | null
@@ -70,17 +75,27 @@ export function Sidebar({ route, open, onClose }: { route: string; open: boolean
     <>
       {open && <div className="sidebar-scrim" onClick={onClose} aria-hidden="true" />}
       <aside ref={ref} className={`sidebar${open ? ' is-open' : ''}`} aria-label="All tools">
+        <div className="sidebar-filter"><I.Search size={14} /><input aria-label="Filter tools" placeholder="Filter tools" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && terms.length && shown[0]) { navigate(`/${shown[0].id}`); setQ('') } if (e.key === 'Escape' && q) { e.stopPropagation(); setQ('') } }} /></div>
         <nav className="sidebar-nav" aria-label="Tools">
           <ul><li><Link href="/" className="sidebar-link" aria-current={route === '' ? 'page' : undefined}><span className="sidebar-icon"><I.Home size={18} /></span>Home</Link></li></ul>
-          {[...(favourites.length ? [{ title: 'Favourites', list: favourites }] : []), ...GROUPS.map((g) => ({ title: g as string, list: TOOLS.filter((t) => t.group === g) }))].map(({ title, list }) => {
-            const id = `nav-${title.replace(/\W+/g, '-').toLowerCase()}`
+          {!terms.length && favourites.length > 0 && (
+            <div className="sidebar-group">
+              <p className="sidebar-label" id="nav-favourites">Favourites</p>
+              <ul aria-labelledby="nav-favourites">{favourites.map((t) => <ToolLink key={t.id} tool={t} star />)}</ul>
+            </div>
+          )}
+          {GROUPS.map((g) => {
+            const list = shown.filter((t) => t.group === g)
+            if (!list.length) return null
+            const fixed = terms.length > 0 || g === here, isOpen = fixed || expanded.includes(g), id = `nav-${g.replace(/\W+/g, '-').toLowerCase()}`
             return (
-              <div key={title} className="sidebar-group">
-                <p className="sidebar-label" id={id}>{title}</p>
-                <ul aria-labelledby={id}>{list.map((t) => <ToolLink key={t.id} tool={t} star={title === 'Favourites'} current={title !== 'Favourites' && route === t.id} />)}</ul>
+              <div key={g} className="sidebar-group">
+                <button type="button" className="sidebar-label" aria-expanded={isOpen} aria-controls={id} disabled={fixed} onClick={() => setExpanded((l) => (l.includes(g) ? l.filter((x) => x !== g) : [...l, g]))}><I.ChevronRight size={12} className="sidebar-chevron" />{g}<span className="sidebar-count mono">{list.length}</span></button>
+                <ul id={id} hidden={!isOpen}>{list.map((t) => <ToolLink key={t.id} tool={t} current={route === t.id} />)}</ul>
               </div>
             )
           })}
+          {!shown.length && <p className="sidebar-empty">No tool matches “{q}”.</p>}
         </nav>
         <div className="sidebar-foot">
           <p className="sidebar-note"><I.Lock size={14} /><span>Runs on your device. Nothing is uploaded.</span></p>

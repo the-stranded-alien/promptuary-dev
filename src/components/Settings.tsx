@@ -145,6 +145,7 @@ const About = () => (
     <div className="quick-picks">
       <a className="btn btn-secondary btn-sm" href="https://promptuary.in" target="_blank" rel="noopener">More Promptuary apps<span className="sr-only"> (opens in a new tab)</span></a>
       <a className="btn btn-secondary btn-sm" href="https://github.com/the-stranded-alien/promptuary-dev" target="_blank" rel="noopener">Source on GitHub<span className="sr-only"> (opens in a new tab)</span></a>
+      <a className="btn btn-secondary btn-sm" href="/licences.txt" target="_blank" rel="noopener">Open-source licences<span className="sr-only"> (opens in a new tab)</span></a>
     </div>
   </>
 )

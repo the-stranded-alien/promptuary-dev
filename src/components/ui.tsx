@@ -40,17 +40,18 @@ export function Field({ label, hint, children, htmlFor, error }: { label: string
   )
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, columns }: {
+export function Segmented<T extends string>({ label, value, options, onChange, columns, hideLabel }: {
   label: string
   value: T
   options: { value: T; label: string; hint?: string }[]
   onChange: (v: T) => void
   columns?: number
+  hideLabel?: boolean
 }) {
   const name = useId()
   return (
     <fieldset className="segmented-wrap">
-      <legend className="field-label">{label}</legend>
+      <legend className={hideLabel ? 'sr-only' : 'field-label'}>{label}</legend>
       <div className={`segmented${options.some((o) => o.hint) ? ' segmented-cards' : ''}`} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
         {options.map((o) => (
           <label key={o.value} className="seg-option" data-checked={value === o.value || undefined}>

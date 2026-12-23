@@ -2,7 +2,9 @@
 
 Everyday developer tools that run on your device: <https://dev.promptuary.in>
 
-JSON formatter, JSON/YAML/CSV converter, text comparison, regex tester, encoder and decoder, JWT decoder, hashes, UUIDs, timestamps, cron expressions and colours. Nothing you paste is uploaded or saved.
+45 tools in nine groups: diagrams (JSON graph, compare, schemas, Mermaid), JSON and data, code and text, web, time, security, generators, numbers, colour and images. Nothing you paste is uploaded or saved.
+
+**Website to PDF** is a small program of its own, `public/website-to-pdf.mjs`: it turns a whole documentation website into one PDF with the Chrome on your computer. `node website-to-pdf.mjs --help` lists its options.
 
 ```bash
 npm install

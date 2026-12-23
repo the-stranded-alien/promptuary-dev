@@ -15,9 +15,10 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
-const MOST = 20 * 1024 * 1024
+
 /** The text of a file, or a sentence saying why not. */
-export async function readText(file: File): Promise<string> {
+export async function readText(file: File, limit = 20): Promise<string> {
+  const MOST = limit * 1024 * 1024
   if (file.size > MOST) throw new Error(`${file.name} is ${formatSize(file.size)}. Text up to ${formatSize(MOST)} works here.`)
   const bytes = new Uint8Array(await file.arrayBuffer())
   const wide = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null

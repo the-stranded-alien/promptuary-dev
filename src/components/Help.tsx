@@ -19,7 +19,16 @@ const TOPICS: { title: string; items: Topic[] }[] = [
     { q: 'Where does what I paste go?', a: 'Nowhere. It stays in this tab’s memory: it is never saved and never sent. Closing or reloading the tab forgets it. The page also tells your browser to block any connection to another site.' },
     { q: 'What is saved?', a: 'Your theme, favourites, the tools you used last and each tool’s settings, such as the indent. Nothing you paste.', open: ['Open Storage', 'storage'] },
   ] },
+  { title: 'Graphs', items: [
+    { q: 'Moving around a graph', a: 'Drag to move, and pinch or turn the wheel to zoom. With the keyboard: arrow keys go from card to card, J and K go through a card’s lines, Enter opens or folds, + and - zoom, and F shows everything.' },
+    { q: 'Changing a value in the graph', a: 'Double-click it, or select it and press Edit. The text beside the graph changes too, and Undo takes it back.' },
+    { q: 'Very large files', a: 'Files up to 200 MB open in JSON graph. Long lists show their first 25 items; press Show more, or search to go straight to a value.' },
+    { q: 'I can’t use a graph', a: 'Choose Outline or Table above it. Both are ordinary text that screen readers can read.' },
+  ] },
   { title: 'Good to know', items: [
+    { q: 'Saving a whole website as a PDF', a: 'Website to PDF gives you a small program to run on your own computer, because a web page isn’t allowed to read other websites. It needs Node and Chrome.' },
+    { q: 'My cities', a: 'Time zones, World clock and Meeting planner share one list. Add a city in any of them. The list is saved and is part of your backup.' },
+    { q: 'Are passwords and keys saved?', a: 'No. They exist only on the page, and are gone when you close or reload it. Only settings such as the length are kept.' },
     { q: 'JSON with comments', a: 'In JSON formatter, turn on Allow comments and trailing commas. The result is plain JSON, without them.' },
     { q: 'Why did my number stay text in CSV?', a: 'Values like 007 and 1.50 would lose something as numbers, so they stay text. Turn off Find numbers to keep everything as text.' },
     { q: 'Checking a token’s signature', a: 'In JWT decoder, paste the secret or the public key. A token that can be read isn’t proof of who wrote it: only the signature is.' },
